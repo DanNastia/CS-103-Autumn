@@ -120,3 +120,88 @@ int allocator_deinit(allocator_context *to_deinit)
 
     return 0;
 }
+
+int allocator_malloc(
+    allocator_context context,
+    size_t block_size,
+    allocator_block *result_target
+)
+{
+    if (context == NULL || result_target == NULL || block_size == 0)
+    {
+        return 1;
+    }
+
+    Manager *manager = context;
+
+    Block *current = manager->first_free;
+    Block *previous = NULL;
+
+    Block *chosen = NULL;
+    Block *before_chosen = NULL;
+    while (current != NULL)
+    {
+        if (current->size >= block_size)
+        {
+            if (chosen == NULL ||
+                (manager->mode == ALLOCATOR_FIT_MODE_BEST &&
+                 current->size < chosen->size) ||
+                (manager->mode == ALLOCATOR_FIT_MODE_WORST &&
+                 current->size > chosen->size))
+            {
+                chosen = current;
+                before_chosen = previous;
+            }
+
+            if (manager->mode == ALLOCATOR_FIT_MODE_FIRST)
+            {
+                break;
+            }
+        }
+
+        previous = current;
+        current = current->next;
+    }
+        size_t alignment = _Alignof(max_align_t);
+    size_t padding = 0;
+    size_t remainder = block_size % alignment;
+
+    if (remainder != 0)
+    {
+        padding = alignment - remainder;
+    }
+    Block *replacement = chosen->next;
+
+    size_t left = chosen->size - block_size;
+
+    if (left > padding + sizeof(Block))
+    {
+        size_t used = block_size + padding;
+
+        unsigned char *data = (unsigned char *)(chosen + 1);
+
+        Block *rest = (Block *)(data + used);
+
+        rest->size = left - padding - sizeof(Block);
+        rest->next = chosen->next;
+        rest->owner = NULL;
+
+        chosen->size = used;
+
+        replacement = rest;
+    }
+        if (before_chosen == NULL)
+    {
+        manager->first_free = replacement;
+    }
+    else
+    {
+        before_chosen->next = replacement;
+    }
+        chosen->next = NULL;
+    chosen->owner = manager;
+
+    *result_target = chosen + 1;
+
+    return 0;
+}
