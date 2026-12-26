@@ -6,3 +6,4 @@ add 5 Denis Smirnov 102
 add 6 Alex Volkov 105
 add 7 Sofia Ivanova 101
 remove 5
+add 8 Olga Orlova 102
